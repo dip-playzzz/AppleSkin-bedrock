@@ -120,6 +120,13 @@ def source_slots():
     return {name: int(value, 0) for name, value in re.findall(r"std::size_t (\w+) = (\w+);", block)}
 
 
+def source_fields():
+    root = Path(__file__).resolve().parent.parent
+    text = (root / "include/appleskin/Build.hpp").read_text(encoding="utf-8")
+    block = re.search(r"namespace field \{(.*?)\n\}", text, re.S).group(1)
+    return {name: int(value, 0) for name, value in re.findall(r"std::size_t (\w+) = (\w+);", block)}
+
+
 def source_patterns():
     root = Path(__file__).resolve().parent.parent
     text = (root / "src/runtime/Patterns.hpp").read_text(encoding="utf-8")
@@ -172,6 +179,55 @@ def make_signature(image, address, size):
             "anchor": anchors[0], "length": len(pattern), "hits": hits, "unique": hits == [address]}
 
 
+def layout_checks(image, at, tables, slots, fields):
+    """Static twin of the layout validation in Image::resolve(); keep the two in sync."""
+    def imm(address, opcode, scale, value):
+        word = image.instruction(address)
+        return word & 0xFFC00000 == opcode and (word >> 10 & 0xFFF) * scale == value
+
+    def entry(table, slot):
+        return image.pointer(table["address_point_rva"] + slot * 8)
+
+    def belongs(address, method, limit):
+        return method <= address < method + limit
+
+    hunger, heart = tables["17HudHungerRenderer"][0], tables["16HudHeartRenderer"][0]
+    item = tables["4Item"][0]
+    current = image.branch(at["HungerRead"] + 20)
+    maximum = image.branch(at["HealthRead"] + 60)
+    screen = image.branch(at["MeshRead"] + 4)
+    return {
+        "vtable.hungerRender": belongs(at["HungerHeader"], entry(hunger, slots["HungerRender"]), 0x80),
+        "vtable.heartRender": belongs(at["HeartHeader"], entry(heart, slots["HeartRender"]), 0x80),
+        "vtable.hungerTick": belongs(at["HungerRead"], entry(hunger, slots["HungerTick"]), 0x1000)
+            and belongs(at["SaturationRead"], entry(hunger, slots["HungerTick"]), 0x1000),
+        "vtable.heartTick": belongs(at["HealthRead"], entry(heart, slots["HeartTick"]), 0x4000),
+        "field.rendererVisible": imm(at["HungerHeader"], 0x39400000, 1, fields["RendererVisible"]),
+        "field.rendererTextures": imm(at["HungerHeader"] + 8, 0x91000000, 1, fields["RendererTextures"]),
+        "field.textureGpuPointer": imm(at["HungerHeader"] + 32, 0xF9400000, 8, fields["TextureGpuPointer"]),
+        "field.textureGpuReady": imm(at["HungerHeader"] + 52, 0x91000000, 1, fields["TextureGpuReady"]),
+        "field.rendererMeshes": imm(at["MeshRead"] + 8, 0x91000000, 1, fields["RendererMeshes"]),
+        "field.rendererPositions": imm(at["HungerLayout"] + 20, 0x91000000, 1, fields["RendererPositions"]),
+        "field.rendererHungerEffect": imm(at["BatchRead"], 0x39400000, 1, fields["RendererHungerEffect"]),
+        "field.rendererAlpha": imm(at["BatchRead"] + 4, 0xBD400000, 4, fields["RendererAlpha"]),
+        "field.heartVisible": imm(at["HeartHeader"], 0x39400000, 1, fields["HeartVisible"]),
+        "field.heartTextures": imm(at["HeartHeader"] + 8, 0x91000000, 1, fields["HeartTextures"]),
+        "field.heartMeshes": imm(at["HeartMesh"], 0x91000000, 1, fields["HeartMeshes"]),
+        "field.heartMeshStride": imm(at["HeartMesh"] + 28, 0x91000000, 1, fields["MeshStride"]),
+        "field.heartPositionsEnd": imm(at["HeartLayout"] + 24, 0xF9400000, 8, fields["HeartPositionsEnd"]),
+        "field.uiScreen": bool(screen) and imm(screen, 0xF9400000, 8, fields["UiScreen"]),
+        "field.currentValue": bool(current) and imm(current, 0xBD400000, 4, 0x7C),
+        "field.maximumValue": bool(maximum) and imm(maximum, 0xBD400000, 4, 0x78),
+        "slot.localPlayer": imm(at["PlayerRead"] + 8, 0xF9400000, 8, slots["LocalPlayer"] * 8),
+        "slot.clientOptions": imm(at["OptionsRead"] + 4, 0xF9400000, 8, slots["ClientOptions"] * 8),
+        "slot.optionsUiProfile": imm(at["OptionsRead"] + 20, 0xF9400000, 8, slots["OptionsUiProfile"] * 8),
+        "slot.levelDifficulty": imm(at["LevelRead"] + 12, 0xF9400000, 8, slots["LevelDifficulty"] * 8),
+        "slot.levelGameRules": imm(at["RuleRead"] + 16, 0xF9400000, 8, slots["LevelGameRules"] * 8),
+        "rule.naturalRegeneration": (image.instruction(at["RuleRead"] + 24) >> 5 & 0xFFFF) == 20,
+        "slot.itemFood": imm(entry(item, slots["ItemFood"]), 0xF9400000, 8, 0x180),
+    }
+
+
 def report(image):
     slots = source_slots()
     rtti = {name: image.tables(name, count) for name, count in [
@@ -216,6 +272,11 @@ def report(image):
                   "hungerPositions": (image.instruction(at["HungerLayout"] + 20) >> 10 & 0xfff) == 0xf28,
                   "heartPositions": (image.instruction(at["HeartLayout"] + 20) >> 10 & 0xfff) * 8 == 0x32b8,
                   "gpuPointer": (image.instruction(at["HungerHeader"] + 32) >> 10 & 0xfff) * 8 == 0}
+        if all(len(rtti[name]) == 1 for name in ("17HudHungerRenderer", "16HudHeartRenderer", "4Item")):
+            checks.update(layout_checks(image, at, rtti, slots, source_fields()))
+        else:
+            valid = False
+        valid &= bool(checks) and all(checks.values())
         valid &= all(checks.values())
     else:
         checks = {}

@@ -1,0 +1,109 @@
+{
+  "minecraft": "1.26.66",
+  "abi": "arm64-v8a",
+  "verified": true,
+  "verified_by": "scripts/inspect_minecraft.py --verify (static analysis only; not tested on a device)",
+  "library": {
+    "sha256": "a696368983080442e88f829893cc6602c0fa01608d01351fb4102dc7406f9098",
+    "size": 342231392,
+    "gnu_build_id": "e96ddd68541814923c35460f8b99f27a66c51232"
+  },
+  "signatures": {
+    "HungerRead": [
+      "0x9a1da04"
+    ],
+    "SaturationRead": [
+      "0x9a1da78"
+    ],
+    "HealthRead": [
+      "0x9a5b744"
+    ],
+    "ExhaustionRead": [
+      "0x1017a4ec"
+    ],
+    "ComponentRead": [
+      "0x1017a4d8"
+    ],
+    "LevelRead": [
+      "0x1017a398"
+    ],
+    "RuleRead": [
+      "0x1017a3c4"
+    ],
+    "MeshRead": [
+      "0x9a1d09c"
+    ],
+    "PositionRead": [
+      "0x9a1d1f8"
+    ],
+    "BatchRead": [
+      "0x9a1d2bc"
+    ],
+    "EffectRead": [
+      "0x9a1d9f4"
+    ],
+    "HungerLayout": [
+      "0x9a1d220"
+    ],
+    "HeartLayout": [
+      "0x9a5b2b0"
+    ],
+    "HungerHeader": [
+      "0x9a1cf5c"
+    ],
+    "HeartHeader": [
+      "0x9a5b0e4"
+    ],
+    "PlayerRead": [
+      "0x9a1d92c"
+    ],
+    "OptionsRead": [
+      "0x9a5cf54"
+    ],
+    "HeartMesh": [
+      "0x9a5b1ac"
+    ],
+    "NativeText": [
+      "0x9a55f5c"
+    ]
+  },
+  "checks": {
+    "hungerLookup": true,
+    "heartLookup": true,
+    "saturationCurrent": true,
+    "heartCurrent": true,
+    "level": true,
+    "meshStride": true,
+    "batchArgument": true,
+    "hungerPositions": true,
+    "heartPositions": true,
+    "gpuPointer": true,
+    "vtable.hungerRender": true,
+    "vtable.heartRender": true,
+    "vtable.hungerTick": true,
+    "vtable.heartTick": true,
+    "field.rendererVisible": true,
+    "field.rendererTextures": true,
+    "field.textureGpuPointer": true,
+    "field.textureGpuReady": true,
+    "field.rendererMeshes": true,
+    "field.rendererPositions": true,
+    "field.rendererHungerEffect": true,
+    "field.rendererAlpha": true,
+    "field.heartVisible": true,
+    "field.heartTextures": true,
+    "field.heartMeshes": true,
+    "field.heartMeshStride": true,
+    "field.heartPositionsEnd": true,
+    "field.uiScreen": true,
+    "field.currentValue": true,
+    "field.maximumValue": true,
+    "slot.localPlayer": true,
+    "slot.clientOptions": true,
+    "slot.optionsUiProfile": true,
+    "slot.levelDifficulty": true,
+    "slot.levelGameRules": true,
+    "rule.naturalRegeneration": true,
+    "slot.itemFood": true
+  }
+}

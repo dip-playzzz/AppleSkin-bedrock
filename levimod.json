@@ -1,15 +1,16 @@
 {
   "schema_version": 1,
   "id": "appleskin",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minecraft_versions": [
-    "1.26.60.X"
+    "1.26.60.X",
+    "1.26.66.X"
   ],
   "info": {
     "name": "AppleSkin",
-    "author": "TheRealBatu & MrPokeG",
+    "author": "dip-playzzz, TheRealBatu & MrPokeG",
     "description": "Pulsing food and healing previews, saturation outlines, optional exhaustion, food tooltips.",
-    "homepage_url": "https://github.com/RadiantByte/AppleSkin",
+    "homepage_url": "https://github.com/dip-playzzz/AppleSkin-bedrock",
     "icon": "assets/icon.png",
     "tags": [
       "Utility"

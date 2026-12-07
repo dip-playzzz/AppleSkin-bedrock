@@ -3,3 +3,7 @@ lightdocs
 .xmake
 build
 include.zip
+__pycache__/
+*.pyc
+*.levipack
+*.so

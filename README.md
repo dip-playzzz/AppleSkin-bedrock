@@ -1,4 +1,4 @@
-# AppleSkin
+# AppleSkin (Bedrock)
 
 AppleSkin is an open-source native mod for Minecraft Bedrock on Android, made for [LeviLauncher](https://github.com/LiteLDev/LeviLaunchroid) and inspired by the Java [AppleSkin mod](https://github.com/squeek502/AppleSkin).
 
@@ -14,7 +14,16 @@ AppleSkin is an open-source native mod for Minecraft Bedrock on Android, made fo
 
 - Android 9 or newer and a 64-bit ARM device (`arm64-v8a`)
 - [LeviLauncher](https://github.com/LiteLDev/LeviLaunchroid) to load the mod
-- Minecraft Bedrock **26.60**
+- Minecraft Bedrock **26.60** or **26.66**
+
+## Compatibility
+
+| Minecraft | AppleSkin | Status |
+| --------- | --------- | ------ |
+| 26.66     | 1.1.1     | Signatures and layout checks pass statically ([report](docs/compat/26.66.json)); not yet confirmed on a device |
+| 26.60     | 1.1.0+    | Supported |
+
+The mod finds game functions by byte signature and validates the native layout at load time. If the layout does not match, it logs `Native layout does not match Minecraft ...` (tag `AppleSkin`) and stays inactive instead of hooking blindly.
 
 ## Installation
 
@@ -33,9 +42,24 @@ xmake -y
 
 The build produces `libappleskin.so` and `AppleSkin.levipack`.
 
+## Supporting a new Minecraft version
+
+Extract `libminecraftpe.so` (arm64-v8a) from the APK, then:
+
+```sh
+pip install -r scripts/requirements.txt
+python scripts/inspect_minecraft.py --library libminecraftpe.so --verify
+```
+
+`--verify` exits non-zero unless every signature in `src/runtime/Patterns.hpp` matches exactly once and every vtable slot and field offset in `include/appleskin/Build.hpp` checks out; it mirrors the validation the mod performs at runtime. If a signature breaks, `--disassemble ADDR` and `--signature-at ADDR --verify` help regenerate it. When it passes, add the version to `manifest.json`, `levimod.json`, `Build.hpp`, and the table above. Do not commit the game library itself.
+
+## Releases
+
+Pushing a tag such as `v1.1.1` builds the mod in GitHub Actions and attaches `AppleSkin.levipack` and `libappleskin.so` to a GitHub release.
+
 ## Credits
 
-Made by **TheRealBatu & MrPokeG**.
+Made by **[dip-playzzz](https://github.com/dip-playzzz)**, **TheRealBatu** & **MrPokeG**.
 
 ## License
 

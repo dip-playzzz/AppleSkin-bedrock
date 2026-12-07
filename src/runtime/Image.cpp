@@ -257,7 +257,8 @@ bool Image::resolve(Targets& output) const {
         immediate(screen, 0xf9400000u, 8, build::field::UiScreen) &&
         immediate(entry(itemTable, build::slot::ItemFood), 0xf9400000u, 8, 0x180);
     if (!layout) {
-        __android_log_print(ANDROID_LOG_ERROR, "AppleSkin", "Native layout does not match Minecraft 26.60");
+        __android_log_print(ANDROID_LOG_ERROR, "AppleSkin", "Native layout does not match Minecraft %.*s",
+            static_cast<int>(build::Minecraft.size()), build::Minecraft.data());
         return false;
     }
     Targets result;
