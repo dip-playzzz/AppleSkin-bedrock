@@ -1,0 +1,803 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index ff44e1a..c384934 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,16 @@
+ # Changelog
+ 
++## 1.2.0
++
++- Add Minecraft Bedrock 26.70 support. 26.70 needed real changes, not just a version bump:
++  - RTTI type names are gone, so vtables are found from function pointers and the hooks use function-start signatures (new `v70` signature set; 26.60 / 26.66 keep working through the old set).
++  - Heart renderer fields moved by +0x10 and its mesh loop was refactored; offsets are now per-layout (`Targets::layout`).
++  - The item vtable lost a virtual (hover slot 55 -> 54), and the client instance vtable was reordered (local player slot 31 -> 14, options slot 173 -> 149).
++  - The batch submit function takes `(positions, count)` instead of `(count, positions)`, and component lookup takes `(registry, entity id)`; both are handled without changing the 26.66 path.
++- Add `tools/verify.cpp`, which runs the mod's own resolver against a `libminecraftpe.so` so a new build can be checked on a phone before releasing.
++- `inspect_minecraft.py` only reads the RTTI-era signatures and says so when a build has no RTTI.
++- 26.70 support is verified against the library only, not yet on a device.
++
+ ## 1.1.1
+ 
+ - Add Minecraft Bedrock 26.66 support. All 19 signatures still match exactly once and all vtable slots and field offsets are unchanged, so no hooking code changed (see `docs/compat/26.66.json`).
+diff --git a/README.md b/README.md
+index 4acd4e2..0defe01 100644
+--- a/README.md
++++ b/README.md
+@@ -14,13 +14,14 @@ AppleSkin is an open-source native mod for Minecraft Bedrock on Android, made fo
+ 
+ - Android 9 or newer and a 64-bit ARM device (`arm64-v8a`)
+ - [LeviLauncher](https://github.com/LiteLDev/LeviLaunchroid) to load the mod
+-- Minecraft Bedrock **26.60** or **26.66**
++- Minecraft Bedrock **26.60**, **26.66** or **26.70**
+ 
+ ## Compatibility
+ 
+ | Minecraft | AppleSkin | Status |
+ | --------- | --------- | ------ |
+-| 26.66     | 1.1.1     | Signatures and layout checks pass statically ([report](docs/compat/26.66.json)); not yet confirmed on a device |
++| 26.70     | 1.2.0     | Resolver and layout checks pass against the library ([report](docs/compat/26.70.json)); not yet confirmed on a device |
++| 26.66     | 1.1.1+    | Signatures and layout checks pass ([report](docs/compat/26.66.json)); not yet confirmed on a device |
+ | 26.60     | 1.1.0+    | Supported |
+ 
+ The mod finds game functions by byte signature and validates the native layout at load time. If the layout does not match, it logs `Native layout does not match Minecraft ...` (tag `AppleSkin`) and stays inactive instead of hooking blindly.
+@@ -44,14 +45,16 @@ The build produces `libappleskin.so` and `AppleSkin.levipack`.
+ 
+ ## Supporting a new Minecraft version
+ 
+-Extract `libminecraftpe.so` (arm64-v8a) from the APK, then:
++Extract `libminecraftpe.so` (arm64-v8a) from the APK, then run the mod's own resolver against it. On Android/Termux:
+ 
+ ```sh
+-pip install -r scripts/requirements.txt
+-python scripts/inspect_minecraft.py --library libminecraftpe.so --verify
++clang++ -std=c++20 -O2 -DAPPLESKIN_TESTING -Iinclude -Isrc tools/verify.cpp src/runtime/Image.cpp -llog -o verify
++./verify /path/to/libminecraftpe.so
+ ```
+ 
+-`--verify` exits non-zero unless every signature in `src/runtime/Patterns.hpp` matches exactly once and every vtable slot and field offset in `include/appleskin/Build.hpp` checks out; it mirrors the validation the mod performs at runtime. If a signature breaks, `--disassemble ADDR` and `--signature-at ADDR --verify` help regenerate it. When it passes, add the version to `manifest.json`, `levimod.json`, `Build.hpp`, and the table above. Do not commit the game library itself.
++It prints which layout matched and where every target resolved, and exits non-zero if any signature, vtable or field check fails. The mod carries two layouts: the 26.60 / 26.66 one (RTTI based) and the 26.70 one (`namespace v70` in `Patterns.hpp`, built from function-start signatures because 26.70 has no RTTI names).
++
++If a build fails, `scripts/inspect_minecraft.py` helps rebuild signatures (`--disassemble ADDR`, `--signature-at ADDR --verify`); its `--verify` covers the RTTI-era layout only. When `verify` passes, add the version to `manifest.json`, `levimod.json`, `Build.hpp` and the table above, and add a record under `docs/compat/`. Do not commit the game library itself.
+ 
+ ## Releases
+ 
+diff --git a/docs/compat/26.70.json b/docs/compat/26.70.json
+new file mode 100644
+index 0000000..54ce5d3
+--- /dev/null
++++ b/docs/compat/26.70.json
+@@ -0,0 +1,56 @@
++{
++  "minecraft": "1.26.70",
++  "abi": "arm64-v8a",
++  "profile": "v70",
++  "verified": true,
++  "verified_by": "tools/verify.cpp: the mod's own resolver (src/runtime/Image.cpp) run against the library; static analysis only, not tested on a device",
++  "library": {
++    "build_id": "c49cfa3e05869104c8915406b8865945b9d9c8a7",
++    "sha256": "4058988bd6af48371201d46ef54795a495f44d33b9bc87a00223654f89072c26",
++    "size": 343574896
++  },
++  "resolved_rvas": {
++    "hunger": "0x142df620",
++    "heart": "0x8d420e8",
++    "hover": "0xffce298",
++    "text": "0xacc85d8",
++    "textView": "0xacc86d4",
++    "finish": "0xaccc258",
++    "fontDraw": "0x8ccb548",
++    "lookup": "0xf588434",
++    "value": "0xfa886c4",
++    "maximum": "0xfa886bc",
++    "meshValid": "0xd9fd6c0",
++    "position": "0x8d69278",
++    "hasEffect": "0xf574fe0",
++    "level": "0xf55f42c",
++    "gameRule": "0x10a9f3bc",
++    "batchSwapped": "0x8ceccf8",
++    "componentById": "0xfa9043c",
++    "saturation": "0x142df5e8",
++    "exhaustion": "0x142df5b0",
++    "health": "0x142dd2c8"
++  },
++  "layout": {
++    "heartVisible": "0xd",
++    "heartTextures": "0xc8",
++    "heartMeshes": "0x348",
++    "heartPositions": "0x32c8",
++    "heartPositionsEnd": "0x32d0",
++    "heartFullType": "0x38",
++    "heartHalfType": "0x50",
++    "localPlayerSlot": 14,
++    "clientOptionsSlot": 149,
++    "optionsUiProfileSlot": 15,
++    "itemHoverSlot": 54,
++    "itemFoodSlot": 26
++  },
++  "changes_from_26.66": [
++    "RTTI type names removed: vtables are found from function pointers instead",
++    "heart renderer fields after offset 0x10 moved by +0x10",
++    "Item vtable lost one virtual: hover moved from slot 55 to 54",
++    "client instance vtable reordered: local player slot 31 -> 14, options slot 173 -> 149",
++    "batch submit function takes (positions, count) instead of (count, positions)",
++    "component lookup takes (registry, entity id) instead of the actor"
++  ]
++}
+diff --git a/include/appleskin/Build.hpp b/include/appleskin/Build.hpp
+index 00239a7..e26b083 100644
+--- a/include/appleskin/Build.hpp
++++ b/include/appleskin/Build.hpp
+@@ -5,8 +5,8 @@
+ #include <string_view>
+ 
+ namespace appleskin::build {
+-inline constexpr std::string_view Version = "1.1.1";
+-inline constexpr std::string_view Minecraft = "1.26.66";
++inline constexpr std::string_view Version = "1.2.0";
++inline constexpr std::string_view Minecraft = "1.26.70";
+ namespace slot {
+ inline constexpr std::size_t HungerTick = 4;
+ inline constexpr std::size_t HungerRender = 17;
+diff --git a/include/appleskin/Native.hpp b/include/appleskin/Native.hpp
+index 613fc22..eb7b529 100644
+--- a/include/appleskin/Native.hpp
++++ b/include/appleskin/Native.hpp
+@@ -54,6 +54,23 @@ using HasEffectFn = bool (*)(const void*, int);
+ using ActorLevelFn = const void* (*)(const void*);
+ using GameRuleFn = bool (*)(const void*, int, bool);
+ using ExhaustionComponentFn = const void* (*)(const void*);
++// 26.70 passes (positions, count) instead of (count, positions) to the batch submit function.
++using BatchSwappedFn = void (*)(void*, const void*, const void*, const Vec3*, std::size_t, float, const void*);
++// 26.70 looks components up by (registry, entity id) instead of taking the actor.
++using ComponentByIdFn = const void* (*)(const void*, std::uint32_t);
++// Values that differ between Minecraft builds. Defaults are the 26.60 / 26.66 layout.
++struct Layout {
++    std::size_t heartVisible{build::field::HeartVisible};
++    std::size_t heartFullType{build::field::HeartFullType};
++    std::size_t heartHalfType{build::field::HeartHalfType};
++    std::size_t heartTextures{build::field::HeartTextures};
++    std::size_t heartMeshes{build::field::HeartMeshes};
++    std::size_t heartPositions{build::field::HeartPositions};
++    std::size_t heartPositionsEnd{build::field::HeartPositionsEnd};
++    std::size_t localPlayerSlot{build::slot::LocalPlayer};
++    std::size_t clientOptionsSlot{build::slot::ClientOptions};
++    std::size_t optionsUiProfileSlot{build::slot::OptionsUiProfile};
++};
+ struct Targets {
+     void* hunger{};
+     void* heart{};
+@@ -72,10 +89,16 @@ struct Targets {
+     ActorLevelFn level{};
+     GameRuleFn gameRule{};
+     ExhaustionComponentFn exhaustionComponent{};
++    BatchSwappedFn batchSwapped{};
++    ComponentByIdFn componentById{};
++    Layout layout;
+     const void* hungerKey{};
+     const void* saturationKey{};
+     const void* exhaustionKey{};
+     const void* healthKey{};
++    void submit(void* screen, const void* mesh, const void* texture, std::size_t count, const Vec3* positions,
++        float alpha, const void* extra) const;
++    const void* exhaustionComponentOf(const void* actor) const;
+ };
+ template<class T> T read(const void* object, std::size_t offset) {
+     T result;
+@@ -87,6 +110,17 @@ template<class F> F method(const void* object, std::size_t slot) {
+     const auto table = read<const void* const*>(object, 0);
+     return table ? reinterpret_cast<F>(const_cast<void*>(table[slot])) : nullptr;
+ }
++inline void Targets::submit(void* screen, const void* mesh, const void* texture, std::size_t count,
++    const Vec3* positions, float alpha, const void* extra) const {
++    if (batchSwapped) batchSwapped(screen, mesh, texture, positions, count, alpha, extra);
++    else if (batch) batch(screen, mesh, texture, count, positions, alpha, extra);
++}
++inline const void* Targets::exhaustionComponentOf(const void* actor) const {
++    if (exhaustionComponent) return exhaustionComponent(actor);
++    if (!componentById || !actor) return nullptr;
++    const auto registry = read<const void*>(actor, build::field::ActorRegistry);
++    return registry ? componentById(registry, read<std::uint32_t>(actor, build::field::ActorIdentifier)) : nullptr;
++}
+ inline bool within(float value, float low, float high) {
+     return std::isfinite(value) && value >= low && value <= high;
+ }
+diff --git a/levimod.json b/levimod.json
+index 5ca5459..da6b31d 100644
+--- a/levimod.json
++++ b/levimod.json
+@@ -1,10 +1,11 @@
+ {
+   "schema_version": 1,
+   "id": "appleskin",
+-  "version": "1.1.1",
++  "version": "1.2.0",
+   "minecraft_versions": [
+     "1.26.60.X",
+-    "1.26.66.X"
++    "1.26.66.X",
++    "1.26.70.X"
+   ],
+   "info": {
+     "name": "AppleSkin",
+diff --git a/manifest.json b/manifest.json
+index beb691e..68547c5 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -3,7 +3,7 @@
+   "name": "AppleSkin",
+   "author": "dip-playzzz, TheRealBatu & MrPokeG",
+   "description": "Pulsing food and healing previews, saturation outlines, optional exhaustion, food tooltips.",
+-  "version": "1.1.1",
++  "version": "1.2.0",
+   "license": "GPL-3.0-only",
+   "entry": "libappleskin.so",
+   "icon": "icon.png",
+@@ -14,6 +14,8 @@
+     "1.26.60*",
+     "26.60*",
+     "1.26.66*",
+-    "26.66*"
++    "26.66*",
++    "1.26.70*",
++    "26.70*"
+   ]
+ }
+diff --git a/scripts/inspect_minecraft.py b/scripts/inspect_minecraft.py
+index 163b6d8..ed9badc 100644
+--- a/scripts/inspect_minecraft.py
++++ b/scripts/inspect_minecraft.py
+@@ -4,6 +4,7 @@ import json
+ import mmap
+ import re
+ import struct
++import sys
+ from pathlib import Path
+ 
+ from elftools.elf.elffile import ELFFile
+@@ -128,8 +129,9 @@ def source_fields():
+ 
+ 
+ def source_patterns():
++    """Signatures of the RTTI-era layout (26.60 / 26.66). The 26.70 set lives under `namespace v70`."""
+     root = Path(__file__).resolve().parent.parent
+-    text = (root / "src/runtime/Patterns.hpp").read_text(encoding="utf-8")
++    text = (root / "src/runtime/Patterns.hpp").read_text(encoding="utf-8").split("namespace v70", 1)[0]
+     return [(name, [None if byte == "?" else int(byte, 16) for byte in pattern.split()], int(anchor))
+             for name, pattern, anchor in re.findall(r'\{"(\w+)", "([? A-F0-9]+)", (\d+)\}', text)]
+ 
+@@ -228,6 +230,12 @@ def layout_checks(image, at, tables, slots, fields):
+     }
+ 
+ 
++def no_rtti_hint(tables):
++    if tables and not any(tables.values()):
++        print("No RTTI type names found (Minecraft 26.70 and newer strip them). "
++              "Use tools/verify.cpp, which runs the mod's own resolver.", file=sys.stderr)
++
++
+ def report(image):
+     slots = source_slots()
+     rtti = {name: image.tables(name, count) for name, count in [
+@@ -237,6 +245,7 @@ def report(image):
+         ("10BitmapFont", 10), ("5Level", 345)]}
+     rtti["13ComponentItem"] = image.tables("13ComponentItem", 56)
+     rtti["17FoodItemComponent.secondary"] = image.tables("17FoodItemComponent", 5, -16)
++    no_rtti_hint(rtti)
+     patterns = {name: scan(image, pattern, anchor) for name, pattern, anchor in source_patterns()}
+     valid = bool(patterns) and all(len(hits) == 1 for hits in patterns.values())
+     targets = {}
+diff --git a/src/game/Food.cpp b/src/game/Food.cpp
+index 5346ce4..a4fea4e 100644
+--- a/src/game/Food.cpp
++++ b/src/game/Food.cpp
+@@ -24,7 +24,7 @@ Food foodFromStack(const void* stack) {
+ HungerState hungerState(void* context, const Targets& targets) {
+     if (!context) return {};
+     const auto client = read<const void*>(context, build::field::UiClient);
+-    const auto getPlayer = method<const void* (*)(const void*)>(client, build::slot::LocalPlayer);
++    const auto getPlayer = method<const void* (*)(const void*)>(client, targets.layout.localPlayerSlot);
+     const auto player = getPlayer ? getPlayer(client) : nullptr;
+     if (!player) return {};
+     const auto hungerAttribute = targets.lookup(player, targets.hungerKey);
+@@ -65,7 +65,7 @@ HealthPreview healthPreview(const HungerState& state, const Targets& targets, bo
+     if (rules && !targets.gameRule(rules, build::rule::NaturalRegeneration, true)) return {};
+     for (const auto effect : {19, 20, 25})
+         if (targets.hasEffect(state.player, effect)) return {};
+-    const auto component = targets.exhaustionComponent(state.player);
++    const auto component = targets.exhaustionComponentOf(state.player);
+     const auto nativeCost = component ? read<float>(component, build::field::ExhaustionHeal) : -1.0f;
+     const auto cost = within(nativeCost, 0, 100000) ? nativeCost : 6.0f;
+     const auto exhaustionMaximum = state.hasExhaustion && state.exhaustionMaximum > 0 ? state.exhaustionMaximum : 20.0f;
+@@ -85,12 +85,12 @@ HealthPreview healthPreview(const HungerState& state, const Targets& targets, bo
+     return {current, maximum, predicted, predicted > current};
+ }
+ 
+-int uiProfile(void* context) {
+-    if (!context) return -1;
++int uiProfile(void* context, const Targets& targets) {
++    if (!context || !targets.layout.optionsUiProfileSlot) return -1;
+     const auto client = read<const void*>(context, build::field::UiClient);
+-    const auto getOptions = method<const void* (*)(const void*)>(client, build::slot::ClientOptions);
++    const auto getOptions = method<const void* (*)(const void*)>(client, targets.layout.clientOptionsSlot);
+     const auto options = getOptions ? getOptions(client) : nullptr;
+-    const auto profile = method<int (*)(const void*)>(options, build::slot::OptionsUiProfile);
++    const auto profile = method<int (*)(const void*)>(options, targets.layout.optionsUiProfileSlot);
+     return profile ? profile(options) : -1;
+ }
+ }
+diff --git a/src/game/Food.hpp b/src/game/Food.hpp
+index d955011..4c282ff 100644
+--- a/src/game/Food.hpp
++++ b/src/game/Food.hpp
+@@ -23,5 +23,5 @@ struct HealthPreview {
+ Food foodFromStack(const void* stack);
+ HungerState hungerState(void* context, const Targets& targets);
+ HealthPreview healthPreview(const HungerState& state, const Targets& targets, bool previewFullHunger);
+-int uiProfile(void* context);
++int uiProfile(void* context, const Targets& targets);
+ }
+diff --git a/src/runtime/Image.cpp b/src/runtime/Image.cpp
+index e33651c..7a60659 100644
+--- a/src/runtime/Image.cpp
++++ b/src/runtime/Image.cpp
+@@ -130,11 +130,11 @@ Compiled compile(const pattern::Signature& signature) {
+ }
+ }
+ 
+-bool Image::signatures(std::vector<std::uintptr_t>& matches) const {
+-    std::array<Compiled, pattern::Count> compiled;
++bool Image::signatures(const pattern::Signature* list, std::size_t count, bool quiet, std::vector<std::uintptr_t>& matches) const {
++    std::vector<Compiled> compiled(count);
+     std::vector<std::vector<std::size_t>> buckets(65536);
+     for (std::size_t index = 0; index < compiled.size(); ++index) {
+-        compiled[index] = compile(pattern::Signatures[index]);
++        compiled[index] = compile(list[index]);
+         buckets[compiled[index].word & 0xffffu].push_back(index);
+     }
+     for (const auto& segment : segments) {
+@@ -143,7 +143,7 @@ bool Image::signatures(std::vector<std::uintptr_t>& matches) const {
+             const auto word = read<std::uint32_t>(reinterpret_cast<void*>(address), 0);
+             for (const auto index : buckets[word & 0xffffu]) {
+                 auto& value = compiled[index];
+-                const auto anchor = pattern::Signatures[index].anchor;
++                const auto anchor = list[index].anchor;
+                 if (value.count > 1 || value.word != word || address - segment.begin < anchor) continue;
+                 const auto start = address - anchor;
+                 if (value.length > segment.end - start) continue;
+@@ -163,7 +163,8 @@ bool Image::signatures(std::vector<std::uintptr_t>& matches) const {
+     matches.clear();
+     for (std::size_t index = 0; index < compiled.size(); ++index) {
+         if (compiled[index].count != 1) {
+-            __android_log_print(ANDROID_LOG_ERROR, "AppleSkin", "Missing or ambiguous signature: %s", pattern::Signatures[index].name);
++            __android_log_print(quiet ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR, "AppleSkin",
++                "Missing or ambiguous signature: %s", list[index].name);
+             return false;
+         }
+         matches.push_back(compiled[index].match);
+@@ -171,11 +172,39 @@ bool Image::signatures(std::vector<std::uintptr_t>& matches) const {
+     return true;
+ }
+ 
++std::vector<std::uintptr_t> Image::slotsPointingTo(std::uintptr_t target) const {
++    std::vector<std::uintptr_t> result;
++    for (const auto& segment : segments) {
++        if (segment.flags & PF_X) continue;
++        for (auto address = (segment.begin + 7) & ~std::uintptr_t(7); address + 8 <= segment.end; address += 8)
++            if (read<std::uintptr_t>(reinterpret_cast<void*>(address), 0) == target) result.push_back(address);
++    }
++    return result;
++}
++
+ bool Image::resolve(Targets& output) const {
+     output = {};
+-    using namespace pattern;
+     std::vector<std::uintptr_t> at;
+-    if (!signatures(at)) return false;
++    // 26.60 / 26.66: RTTI is present and the hunger/heart renderers are in the old shape.
++    if (signatures(pattern::Signatures.data(), pattern::Signatures.size(), true, at)) {
++        const bool ok = resolveLegacy(at, output);
++        if (ok) __android_log_print(ANDROID_LOG_INFO, "AppleSkin", "Using the Minecraft 26.60 / 26.66 layout");
++        return ok;
++    }
++    // 26.70: no RTTI, refactored renderers.
++    if (signatures(pattern::v70::Signatures.data(), pattern::v70::Signatures.size(), true, at)) {
++        const bool ok = resolveV70(at, output);
++        if (ok) __android_log_print(ANDROID_LOG_INFO, "AppleSkin", "Using the Minecraft 26.70 layout");
++        return ok;
++    }
++    __android_log_print(ANDROID_LOG_ERROR, "AppleSkin", "No supported Minecraft layout found (built for %.*s)",
++        static_cast<int>(build::Minecraft.size()), build::Minecraft.data());
++    return false;
++}
++
++bool Image::resolveLegacy(const std::vector<std::uintptr_t>& at, Targets& output) const {
++    output = {};
++    using namespace pattern;
+     const auto hungerTable = vtable("17HudHungerRenderer", 18);
+     const auto heartTable = vtable("16HudHeartRenderer", 18);
+     const auto itemTable = vtable("4Item", 56);
+@@ -286,4 +315,152 @@ bool Image::resolve(Targets& output) const {
+     output = result;
+     return true;
+ }
++
++// Minecraft 26.70. Offsets below are relative to the start of each signature match.
++bool Image::resolveV70(const std::vector<std::uintptr_t>& at, Targets& output) const {
++    using namespace pattern::v70;
++    const auto instruction = [&](std::uintptr_t address) {
++        return contains(address, 4, PF_R | PF_X) ? read<std::uint32_t>(reinterpret_cast<void*>(address), 0) : 0u;
++    };
++    const auto immediate = [&](std::uintptr_t address, std::uint32_t opcode, std::size_t scale, std::size_t value) {
++        const auto word = instruction(address);
++        return (word & 0xffc00000u) == opcode && ((word >> 10) & 0xfffu) * scale == value;
++    };
++    const auto entry = [](std::uintptr_t table, std::size_t slot) {
++        return read<std::uintptr_t>(reinterpret_cast<void*>(table), slot * 8);
++    };
++    const auto belongs = [](std::uintptr_t address, std::uintptr_t method, std::size_t limit) {
++        return address >= method && address - method < limit;
++    };
++    const auto fail = [](const char* reason) {
++        __android_log_print(ANDROID_LOG_ERROR, "AppleSkin", "Minecraft 26.70 layout mismatch: %s", reason);
++        return false;
++    };
++    // This build has no RTTI, so vtables are found from the function pointers that the signatures give us.
++    const auto tableOf = [&](std::uintptr_t function, std::size_t slot) {
++        std::vector<std::uintptr_t> tables;
++        for (const auto address : slotsPointingTo(function))
++            if (address >= slot * 8) tables.push_back(address - slot * 8);
++        return tables;
++    };
++    const auto hungerTables = tableOf(at[HungerRender], build::slot::HungerRender);
++    const auto heartTables = tableOf(at[HeartRender], build::slot::HeartRender);
++    if (hungerTables.size() != 1 || heartTables.size() != 1) return fail("renderer vtable");
++    if (!belongs(at[HungerRead], entry(hungerTables[0], build::slot::HungerTick), 0x1000) ||
++        !belongs(at[SaturationRead], entry(hungerTables[0], build::slot::HungerTick), 0x1000) ||
++        !belongs(at[HealthRead], entry(heartTables[0], build::slot::HeartTick), 0x4000)) return fail("renderer tick slot");
++    // UI render context: text, textView and finish must sit at the slots we call the rest of the table through.
++    std::vector<std::uintptr_t> uiTables;
++    for (const auto table : tableOf(at[UiText], build::slot::UiDrawText))
++        if (entry(table, build::slot::UiDrawTextView) == at[UiTextView] && entry(table, build::slot::UiFinish) == at[UiFinish])
++            uiTables.push_back(table);
++    if (uiTables.size() != 1) return fail("UI vtable");
++    for (const auto slot : {build::slot::UiMeasureText, build::slot::UiDrawImage, build::slot::UiFlushImages, build::slot::UiGetTexture})
++        if (!contains(entry(uiTables[0], slot), 4, PF_R | PF_X)) return fail("UI vtable slot");
++    // Item: the hover override lives at slot 54 here (it was 55 before one virtual was removed), and the
++    // food getter at slot 26 must still read the food component pointer from the item.
++    constexpr std::size_t ItemHoverText = 54;
++    const auto itemTables = tableOf(at[ItemHover], ItemHoverText);
++    if (itemTables.empty()) return fail("item vtable");
++    for (const auto table : itemTables)
++        if (!immediate(entry(table, build::slot::ItemFood), 0xf9400000u, 8, 0x190)) return fail("item food slot");
++
++    const auto lookup = branch(at[HungerRead] + 16);
++    const auto current = branch(at[HungerRead] + 20);
++    const auto maximum = branch(at[HealthRead] + 56);
++    const auto meshValid = branch(at[MeshBulk] + 72);
++    const auto position = branch(at[PositionRead] + 4);
++    const auto batch = branch(at[BatchRead] + 36);
++    const auto effect = branch(at[EffectRead] + 8);
++    const auto level = branch(at[LevelRead] + 4);
++    const auto rule = branch(at[RuleRead] + 32);
++    const auto component = branch(at[ExhaustionRead] + 12);
++    const auto fontDraw = branch(at[NativeText] + 40);
++    const auto screen = branch(at[MeshRead] + 4);
++    for (const auto address : {lookup, current, maximum, meshValid, position, batch, effect, level, rule, component, fontDraw, screen})
++        if (!address) return fail("call target");
++    if (lookup != branch(at[SaturationRead] + 16) || current != branch(at[SaturationRead] + 20) ||
++        lookup != branch(at[HealthRead] + 12) || current != branch(at[HealthRead] + 44) ||
++        level != branch(at[RuleRead] + 8)) return fail("call targets disagree");
++    const auto hunger = addressPair(at[HungerRead], 1);
++    const auto saturation = addressPair(at[SaturationRead], 1);
++    const auto health = addressPair(at[HealthRead], 1);
++    const auto exhaustion = addressPair(at[ExhaustionRead] + 28, 1);
++    std::array keys{hunger, saturation, health, exhaustion};
++    std::sort(keys.begin(), keys.end());
++    if (!keys.front() || std::adjacent_find(keys.begin(), keys.end()) != keys.end()) return fail("attribute keys");
++
++    constexpr std::size_t HeartVisible = 0xd, HeartTextures = 0xc8, HeartMeshes = 0x348;
++    constexpr std::size_t HeartPositions = 0x32c8, HeartPositionsEnd = 0x32d0, HeartFullType = 0x38, HeartHalfType = 0x50;
++    constexpr std::size_t LocalPlayerSlot = 14, ClientOptionsSlot = 149;
++    const auto heart = at[HeartRender];
++    const auto hungerFn = at[HungerRender];
++    const bool layout =
++        immediate(hungerFn + 0x28, 0x39400000u, 1, build::field::RendererVisible) &&
++        immediate(hungerFn + 0x30, 0x91000000u, 1, build::field::RendererTextures) &&
++        immediate(hungerFn + 0x48, 0xf9400000u, 8, build::field::TextureGpuPointer) &&
++        immediate(hungerFn + 0x5c, 0x91000000u, 1, build::field::TextureGpuReady) &&
++        immediate(at[MeshRead] + 12, 0x91000000u, 1, build::field::RendererMeshes) &&
++        immediate(at[HungerLayout] + 20, 0x91000000u, 1, build::field::RendererPositions) &&
++        ((instruction(at[HungerLayout] + 12) >> 5) & 0xffffu) == build::field::MeshStride &&
++        build::field::RendererMeshes + 6 * build::field::MeshStride == build::field::RendererPositions &&
++        immediate(at[BatchRead], 0x39400000u, 1, build::field::RendererHungerEffect) &&
++        immediate(at[BatchRead] + 4, 0xbd400000u, 4, build::field::RendererAlpha) &&
++        (instruction(at[BatchRead] + 24) & 0xffe0ffffu) == 0xaa0003e3u &&
++        instruction(at[BatchRead] + 28) == 0x52800144u &&
++        instruction(at[BatchRead] + 32) == 0xaa1f03e5u &&
++        immediate(heart + 0x2c, 0x39400000u, 1, HeartVisible) &&
++        immediate(heart + 0x34, 0x91000000u, 1, HeartTextures) &&
++        immediate(heart + 0xf8, 0x91000000u, 1, HeartMeshes) &&
++        immediate(heart + 0x1e0, 0xf9400000u, 8, HeartPositions) &&
++        immediate(heart + 0x1e4, 0xf9400000u, 8, HeartPositionsEnd) &&
++        HeartMeshes + 20 * build::field::MeshStride == HeartPositions &&
++        immediate(heart + 0x248, 0xb9800000u, 4, HeartFullType) &&
++        immediate(heart + 0x28c, 0xb9800000u, 4, HeartHalfType) &&
++        immediate(at[PlayerRead] + 8, 0xf9400000u, 8, LocalPlayerSlot * 8) &&
++        immediate(at[OptionsRead] + 24, 0xf9400000u, 8, ClientOptionsSlot * 8) &&
++        immediate(at[OptionsRead] + 36, 0xf9400000u, 8, build::slot::OptionsUiProfile * 8) &&
++        immediate(at[LevelRead] + 12, 0xf9400000u, 8, build::slot::LevelDifficulty * 8) &&
++        immediate(at[RuleRead] + 16, 0xf9400000u, 8, build::slot::LevelGameRules * 8) &&
++        ((instruction(at[RuleRead] + 24) >> 5) & 0xffffu) == build::rule::NaturalRegeneration &&
++        immediate(current, 0xbd400000u, 4, 0x7c) &&
++        immediate(maximum, 0xbd400000u, 4, 0x78) &&
++        immediate(screen, 0xf9400000u, 8, build::field::UiScreen);
++    if (!layout) return fail("fields");
++
++    Targets result;
++    result.hunger = reinterpret_cast<void*>(at[HungerRender]);
++    result.heart = reinterpret_cast<void*>(at[HeartRender]);
++    result.hover = reinterpret_cast<void*>(at[ItemHover]);
++    result.text = reinterpret_cast<void*>(at[UiText]);
++    result.textView = reinterpret_cast<void*>(at[UiTextView]);
++    result.fontDraw = reinterpret_cast<void*>(fontDraw);
++    result.finish = reinterpret_cast<void*>(at[UiFinish]);
++    result.lookup = reinterpret_cast<LookupFn>(lookup);
++    result.value = reinterpret_cast<AttributeValueFn>(current);
++    result.maximum = reinterpret_cast<AttributeValueFn>(maximum);
++    result.meshValid = reinterpret_cast<MeshValidFn>(meshValid);
++    result.position = reinterpret_cast<ControlPositionFn>(position);
++    result.batchSwapped = reinterpret_cast<BatchSwappedFn>(batch);
++    result.hasEffect = reinterpret_cast<HasEffectFn>(effect);
++    result.level = reinterpret_cast<ActorLevelFn>(level);
++    result.gameRule = reinterpret_cast<GameRuleFn>(rule);
++    result.componentById = reinterpret_cast<ComponentByIdFn>(component);
++    result.hungerKey = reinterpret_cast<void*>(hunger);
++    result.saturationKey = reinterpret_cast<void*>(saturation);
++    result.exhaustionKey = reinterpret_cast<void*>(exhaustion);
++    result.healthKey = reinterpret_cast<void*>(health);
++    result.layout.heartVisible = HeartVisible;
++    result.layout.heartTextures = HeartTextures;
++    result.layout.heartMeshes = HeartMeshes;
++    result.layout.heartPositions = HeartPositions;
++    result.layout.heartPositionsEnd = HeartPositionsEnd;
++    result.layout.heartFullType = HeartFullType;
++    result.layout.heartHalfType = HeartHalfType;
++    result.layout.localPlayerSlot = LocalPlayerSlot;
++    result.layout.clientOptionsSlot = ClientOptionsSlot;
++    result.layout.optionsUiProfileSlot = build::slot::OptionsUiProfile;
++    output = result;
++    return true;
++}
+ }
+diff --git a/src/runtime/Image.hpp b/src/runtime/Image.hpp
+index fd737cc..2fb0aa3 100644
+--- a/src/runtime/Image.hpp
++++ b/src/runtime/Image.hpp
+@@ -4,6 +4,7 @@
+ #include <vector>
+ 
+ namespace appleskin {
++namespace pattern { struct Signature; }
+ class Image {
+ public:
+     bool locate();
+@@ -13,8 +14,14 @@ public:
+     std::uintptr_t addressPair(std::uintptr_t address, unsigned reg) const;
+     bool resolve(Targets& targets) const;
+ private:
++#ifdef APPLESKIN_TESTING
++    friend struct ImageTestAccess;
++#endif
+     struct Segment { std::uintptr_t begin{}, end{}; unsigned flags{}; };
+-    bool signatures(std::vector<std::uintptr_t>& matches) const;
++    bool signatures(const pattern::Signature* list, std::size_t count, bool quiet, std::vector<std::uintptr_t>& matches) const;
++    bool resolveLegacy(const std::vector<std::uintptr_t>& at, Targets& output) const;
++    bool resolveV70(const std::vector<std::uintptr_t>& at, Targets& output) const;
++    std::vector<std::uintptr_t> slotsPointingTo(std::uintptr_t target) const;
+     std::vector<Segment> segments;
+ };
+ }
+diff --git a/src/runtime/Patterns.hpp b/src/runtime/Patterns.hpp
+index ec217f3..b0cb561 100644
+--- a/src/runtime/Patterns.hpp
++++ b/src/runtime/Patterns.hpp
+@@ -49,4 +49,58 @@ inline constexpr std::array<Signature, Count> Signatures{{
+     {"HeartMesh", "? ? ? 91 F5 03 00 AA F9 03 1F AA ? ? ? 52 F7 03 18 AA ? ? ? ? ? ? ? 91 ? ? ? 91 ? ? ? F1", 4},
+     {"NativeText", "02 E4 00 2F 00 41 20 1E ? ? ? 91 21 41 20 1E ? ? ? 91 E1 03 13 AA E5 03 1F 2A E6 03 1F AA ? ? ? 12 ? ? ? F9 ? ? ? ?", 0},
+ }};
++
++// Minecraft 26.70 removed the RTTI type names, reordered several vtables and refactored the
++// hunger and heart renderers, so it has its own anchor set. Function-start signatures give the
++// hook targets directly instead of going through RTTI vtables. Offsets used with these anchors
++// are documented next to the checks in Image::resolveV70.
++namespace v70 {
++enum Anchor : std::size_t {
++    HungerRead,
++    SaturationRead,
++    PositionRead,
++    EffectRead,
++    HungerLayout,
++    PlayerRead,
++    NativeText,
++    HungerRender,
++    HeartRender,
++    ItemHover,
++    UiText,
++    UiTextView,
++    UiFinish,
++    MeshBulk,
++    HealthRead,
++    ExhaustionRead,
++    MeshRead,
++    BatchRead,
++    LevelRead,
++    RuleRead,
++    OptionsRead,
++    Count
++};
++inline constexpr std::array<Signature, Count> Signatures{{
++    {"HungerRead", "? ? ? ? ? ? ? 91 E0 03 15 AA ? ? ? 39 ? ? ? ? ? ? ? ? 14 00 38 1E ? ? ? 71", 8},
++    {"SaturationRead", "? ? ? ? ? ? ? 91 E0 03 15 AA ? ? ? A9 ? ? ? ? ? ? ? ? 18 20 20 1E ? ? ? 54", 8},
++    {"PositionRead", "E0 03 15 AA ? ? ? ? ? ? ? F9 F5 03 00 AA ? ? ? 91 E1 03 1F 2A ? ? ? 91 ? ? ? ? ? ? ? 91 ? ? ? ? ? ? ? 2D 02 E4 00 2F ? ? ? 2D ? ? ? 52", 0},
++    {"EffectRead", "E0 03 15 AA ? ? ? 52 ? ? ? ? ? ? ? 12 ? ? ? ? ? ? ? 91 E0 03 15 AA ? ? ? 39", 0},
++    {"HungerLayout", "? ? ? 2D 02 E4 00 2F ? ? ? 2D ? ? ? 52 ? ? ? 2D ? ? ? 91", 4},
++    {"PlayerRead", "? ? ? F9 E0 03 14 AA ? ? ? F9 00 01 3F D6 ? ? ? B4 F5 03 00 AA ? ? ? ? ? ? ? 37 ? ? ? F9 E0 03 14 AA ? ? ? F9 ? ? ? 91 20 01 3F D6 ? ? ? F9 ? ? ? B4 ? ? ? 39 ? ? ? 36 ? ? ? F9 ? ? ? 52 ? ? ? ? ? ? ? F9 ? ? ? 12 ? ? ? A9", 4},
++    {"NativeText", "02 E4 00 2F 00 41 20 1E ? ? ? 91 21 41 20 1E ? ? ? 91 E1 03 13 AA E5 03 1F 2A E6 03 1F AA ? ? ? 12 ? ? ? F9 ? ? ? ?", 0},
++    {"HungerRender", "FF C3 01 D1 ? ? ? A9 ? ? ? F9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? 91 ? ? ? D5 ? ? ? F9 ? ? ? F8 ? ? ? 39 ? ? ? ? ? ? ? 91 ? ? ? AA ? ? ? AA ? ? ? AA", 0},
++    {"HeartRender", "FF 03 02 D1 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? 91 ? ? ? D5 ? ? ? F9 ? ? ? F8 ? ? ? 39 ? ? ? ? ? ? ? 91 ? ? ? AA ? ? ? AA", 0},
++    {"ItemHover", "? ? ? D1 ? ? ? A9 ? ? ? F9 ? ? ? A9 ? ? ? A9 ? ? ? 91 ? ? ? D5 ? ? ? AA ? ? ? AA ? ? ? F9 ? ? ? AA ? ? ? AA ? ? ? AA ? ? ? F8 E8 83 00 91 ? ? ? ?", 56},
++    {"UiText", "FF 83 01 D1 ? ? ? A9 ? ? ? A9 ? ? ? 91 ? ? ? D5 ? ? ? AA ? ? ? F9 ? ? ? F8 ? ? ? A9 ? ? ? BC ? ? ? B9 ? ? ? EB ? ? ? ? ? ? ? A9 ? ? ? 91 ? ? ? F8", 0},
++    {"UiTextView", "FF 03 03 D1 ? ? ? 6D ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? 91 ? ? ? D5 ? ? ? AA ? ? ? AA ? ? ? F9 ? ? ? F8 ? ? ? F9 ? ? ? F8", 0},
++    {"UiFinish", "? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 FD 03 00 91 ? ? ? F9 ? ? ? 1E ? ? ? AA ? ? ? F9 ? ? ? F9 ? ? ? 91 ? ? ? ? ? ? ? A9 ? ? ? EB ? ? ? ?", 20},
++    {"MeshBulk", "? ? ? A9 ? ? ? A9 ? ? ? A9 ? ? ? A9 FD 03 00 91 ? ? ? ? ? ? ? AA ? ? ? AA ? ? ? AA ? ? ? AA ? ? ? AA ? ? ? 52 ? ? ? ? ? ? ? F1 ? ? ? 91 ? ? ? 91 ? ? ? ? ? ? ? AA ? ? ? ? ? ? ? ?", 16},
++    {"HealthRead", "? ? ? ? ? ? ? 91 ? ? ? AA ? ? ? ? ? ? ? AA ? ? ? ? 21 A0 08 91 ? ? ? AA ? ? ? ? ? ? ? AA ? ? ? AA ? ? ? ? ? ? ? AA ? ? ? 1E ? ? ? ?", 24},
++    {"ExhaustionRead", "? ? ? F9 00 09 40 F9 ? ? ? B9 ? ? ? ? ? ? ? ? ? ? ? AA ? ? ? F9 ? ? ? ? ? ? ? 91 ? ? ? 91 ? ? ? ? ? ? ? BD", 4},
++    {"MeshRead", "? ? ? AA ? ? ? ? ? ? ? F9 ? ? ? 91 ? ? ? AA ? ? ? AA C1 00 80 52 ? ? ? AA ? ? ? 52 ? ? ? AA ? ? ? ? ? ? ? ?", 24},
++    {"BatchRead", "? ? ? 39 ? ? ? BD 1F 20 03 D5 ? ? ? 9B ? ? ? 8B ? ? ? AA ? ? ? AA ? ? ? 52 ? ? ? AA ? ? ? ?", 8},
++    {"LevelRead", "? ? ? F9 ? ? ? ? 08 00 40 F9 ? ? ? F9 ? ? ? D6 ? ? ? 2A ? ? ? BD", 8},
++    {"RuleRead", "? ? ? F9 ? ? ? BD ? ? ? ? 08 00 40 F9 ? ? ? F9 ? ? ? D6 ? ? ? 52 ? ? ? 2A ? ? ? ?", 12},
++    {"OptionsRead", "? ? ? 91 ? ? ? 52 ? ? ? ? ? ? ? F9 ? ? ? 13 ? ? ? AA 08 55 42 F9 ? ? ? D6 ? ? ? F9 ? ? ? F9 ? ? ? D6 ? ? ? 2A ? ? ? AA ? ? ? ?", 24},
++}};
++}
+ }
+diff --git a/src/ui/HealthOverlay.cpp b/src/ui/HealthOverlay.cpp
+index 252e5f3..38a12dd 100644
+--- a/src/ui/HealthOverlay.cpp
++++ b/src/ui/HealthOverlay.cpp
+@@ -8,7 +8,7 @@ namespace appleskin {
+ void renderHealthOverlay(void* renderer, void* context, void* control, const Targets& targets) {
+     const auto options = Settings::get().snapshot();
+     if (!options->healthPreview) return;
+-    if (!renderer || !context || !control || !read<std::uint8_t>(renderer, build::field::HeartVisible)) return;
++    if (!renderer || !context || !control || !read<std::uint8_t>(renderer, targets.layout.heartVisible)) return;
+     const auto opacity = read<float>(renderer, build::field::RendererAlpha);
+     if (!within(opacity, 0, 1) || opacity == 0) return;
+     const auto preview = healthPreview(hungerState(context, targets), targets, options->previewFullHunger);
+@@ -16,8 +16,8 @@ void renderHealthOverlay(void* renderer, void* context, void* control, const Tar
+     const auto origin = targets.position(control);
+     const auto screen = read<void*>(context, build::field::UiScreen);
+     if (!origin || !screen || !within(origin->x, -32768, 32768) || !within(origin->y, -32768, 32768)) return;
+-    const auto begin = read<std::uintptr_t>(renderer, build::field::HeartPositions);
+-    const auto end = read<std::uintptr_t>(renderer, build::field::HeartPositionsEnd);
++    const auto begin = read<std::uintptr_t>(renderer, targets.layout.heartPositions);
++    const auto end = read<std::uintptr_t>(renderer, targets.layout.heartPositionsEnd);
+     if (!begin || end < begin || (end - begin) % sizeof(Vec3) || end - begin > 512 * sizeof(Vec3)) return;
+     const auto count = std::min<std::size_t>((end - begin) / sizeof(Vec3),
+         static_cast<std::size_t>(std::ceil(preview.maximum * 0.5f)));
+@@ -38,12 +38,12 @@ void renderHealthOverlay(void* renderer, void* context, void* control, const Tar
+     const auto pulse = previewOpacity(opacity, *options);
+     const auto submit = [&](int type, const Vec3* positions, std::size_t size) {
+         if (!size || type < 0 || type >= 20) return;
+-        const auto mesh = base + build::field::HeartMeshes + type * build::field::MeshStride;
+-        const auto texture = base + build::field::HeartTextures + type * build::field::TextureStride;
++        const auto mesh = base + targets.layout.heartMeshes + type * build::field::MeshStride;
++        const auto texture = base + targets.layout.heartTextures + type * build::field::TextureStride;
+         if (textureReady(read<const void*>(texture, 0)) && targets.meshValid(mesh))
+-            targets.batch(screen, mesh, texture, size, positions, pulse, nullptr);
++            targets.submit(screen, mesh, texture, size, positions, pulse, nullptr);
+     };
+-    submit(read<int>(renderer, build::field::HeartFullType), full.data(), fullCount);
+-    submit(read<int>(renderer, build::field::HeartHalfType), half.data(), halfCount);
++    submit(read<int>(renderer, targets.layout.heartFullType), full.data(), fullCount);
++    submit(read<int>(renderer, targets.layout.heartHalfType), half.data(), halfCount);
+ }
+ }
+diff --git a/src/ui/HungerOverlay.cpp b/src/ui/HungerOverlay.cpp
+index 971466b..7eaff3c 100644
+--- a/src/ui/HungerOverlay.cpp
++++ b/src/ui/HungerOverlay.cpp
+@@ -42,7 +42,7 @@ void renderHungerOverlay(void* renderer, void* context, void* control, const Tar
+             const auto mesh = base + build::field::RendererMeshes + type * build::field::MeshStride;
+             const auto texture = base + build::field::RendererTextures + type * build::field::TextureStride;
+             const auto data = read<const void*>(texture, 0);
+-            if (count && textureReady(data) && targets.meshValid(mesh)) targets.batch(screen, mesh, texture, count, points, pulse, nullptr);
++            if (count && textureReady(data) && targets.meshValid(mesh)) targets.submit(screen, mesh, texture, count, points, pulse, nullptr);
+         };
+         submit(2 + effect, full.data(), fullCount);
+         submit(4 + effect, half.data(), halfCount);
+@@ -69,7 +69,7 @@ void renderHungerOverlay(void* renderer, void* context, void* control, const Tar
+         painter.finish(gold, pulse);
+     }
+     if (drawExhaustion) {
+-        const auto profile = uiProfile(context);
++        const auto profile = uiProfile(context, targets);
+         if (profile != 0 && profile != 1) return;
+         auto left = positions[0].x, right = left + 9.0f;
+         auto top = positions[0].y, bottom = top + 9.0f;
+diff --git a/tools/verify.cpp b/tools/verify.cpp
+new file mode 100644
+index 0000000..5b58e47
+--- /dev/null
++++ b/tools/verify.cpp
+@@ -0,0 +1,59 @@
++// Runs the mod's own resolver (src/runtime/Image.cpp) against a libminecraftpe.so file without a device.
++// Build it on Android/Termux (or with the NDK):
++//   clang++ -std=c++20 -O2 -DAPPLESKIN_TESTING -Iinclude -Isrc tools/verify.cpp src/runtime/Image.cpp -llog -o verify
++//   ./verify /path/to/libminecraftpe.so
++// It maps the library's segments, applies its relative relocations, and prints the resolved targets.
++// Exit status 0 means every signature, vtable and layout check passed for that build.
++#ifndef APPLESKIN_TESTING
++#define APPLESKIN_TESTING 1
++#endif
++#include "runtime/Image.hpp"
++#include <elf.h>
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <cstdio>
++#include <cstring>
++#include <vector>
++namespace appleskin { struct ImageTestAccess { static void set(Image& i, std::uintptr_t b, std::uintptr_t e, unsigned f) { i.segments.push_back({b, e, f}); } }; }
++using namespace appleskin;
++int main(int argc, char** argv) {
++    if (argc < 2) { std::fprintf(stderr, "usage: %s libminecraftpe.so\n", argv[0]); return 2; }
++    int fd = open(argv[1], O_RDONLY); struct stat st; fstat(fd, &st);
++    auto* file = static_cast<std::uint8_t*>(mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0));
++    auto* eh = reinterpret_cast<Elf64_Ehdr*>(file);
++    auto* ph = reinterpret_cast<Elf64_Phdr*>(file + eh->e_phoff);
++    std::uint64_t top = 0;
++    for (int i = 0; i < eh->e_phnum; ++i) if (ph[i].p_type == PT_LOAD) top = std::max<std::uint64_t>(top, ph[i].p_vaddr + ph[i].p_memsz);
++    top = (top + 0xfff) & ~0xfffull;
++    auto* mem = static_cast<std::uint8_t*>(mmap(nullptr, top, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0));
++    Image image;
++    for (int i = 0; i < eh->e_phnum; ++i) if (ph[i].p_type == PT_LOAD) {
++        std::memcpy(mem + ph[i].p_vaddr, file + ph[i].p_offset, ph[i].p_filesz);
++        ImageTestAccess::set(image, reinterpret_cast<std::uintptr_t>(mem) + ph[i].p_vaddr,
++            reinterpret_cast<std::uintptr_t>(mem) + ph[i].p_vaddr + ph[i].p_memsz, ph[i].p_flags);
++    }
++    auto* sh = reinterpret_cast<Elf64_Shdr*>(file + eh->e_shoff);
++    std::size_t relocs = 0;
++    for (int i = 0; i < eh->e_shnum; ++i) if (sh[i].sh_type == SHT_RELA) {
++        auto* r = reinterpret_cast<Elf64_Rela*>(file + sh[i].sh_offset);
++        for (std::size_t k = 0; k < sh[i].sh_size / sizeof(Elf64_Rela); ++k)
++            if (ELF64_R_TYPE(r[k].r_info) == 1027) { *reinterpret_cast<std::uint64_t*>(mem + r[k].r_offset) = reinterpret_cast<std::uint64_t>(mem) + r[k].r_addend; ++relocs; }
++    }
++    std::fprintf(stderr, "mapped %s: %zu relative relocations applied\n", argv[1], relocs);
++    Targets t;
++    const bool ok = image.resolve(t);
++    const auto rel = [&](const void* p) { return p ? reinterpret_cast<std::uintptr_t>(p) - reinterpret_cast<std::uintptr_t>(mem) : 0; };
++    const auto relf = [&](auto f) { return rel(reinterpret_cast<const void*>(f)); };
++    std::printf("resolve = %s\n", ok ? "OK" : "FAILED");
++    if (ok) {
++        std::printf("hunger %#lx heart %#lx hover %#lx text %#lx textView %#lx finish %#lx fontDraw %#lx\n", rel(t.hunger), rel(t.heart), rel(t.hover), rel(t.text), rel(t.textView), rel(t.finish), rel(t.fontDraw));
++        std::printf("lookup %#lx value %#lx maximum %#lx meshValid %#lx position %#lx hasEffect %#lx level %#lx gameRule %#lx\n", relf(t.lookup), relf(t.value), relf(t.maximum), relf(t.meshValid), relf(t.position), relf(t.hasEffect), relf(t.level), relf(t.gameRule));
++        std::printf("batch %#lx batchSwapped %#lx exhComponent %#lx componentById %#lx\n", relf(t.batch), relf(t.batchSwapped), relf(t.exhaustionComponent), relf(t.componentById));
++        std::printf("keys hunger %#lx saturation %#lx exhaustion %#lx health %#lx\n", rel(t.hungerKey), rel(t.saturationKey), rel(t.exhaustionKey), rel(t.healthKey));
++        std::printf("layout heart vis %#zx tex %#zx mesh %#zx pos %#zx end %#zx full %#zx half %#zx | player slot %zu options slot %zu profile slot %zu\n",
++            t.layout.heartVisible, t.layout.heartTextures, t.layout.heartMeshes, t.layout.heartPositions, t.layout.heartPositionsEnd,
++            t.layout.heartFullType, t.layout.heartHalfType, t.layout.localPlayerSlot, t.layout.clientOptionsSlot, t.layout.optionsUiProfileSlot);
++    }
++    return ok ? 0 : 1;
++}
+diff --git a/xmake.lua b/xmake.lua
+index ce1a7de..edfe36e 100644
+--- a/xmake.lua
++++ b/xmake.lua
+@@ -1,6 +1,6 @@
+ add_rules("mode.debug", "mode.release")
+ set_project("AppleSkin")
+-set_version("1.1.1")
++set_version("1.2.0")
+ set_allowedplats("android")
+ set_allowedarchs("arm64-v8a")
+ set_languages("c++20")

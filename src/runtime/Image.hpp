@@ -4,6 +4,7 @@
 #include <vector>
 
 namespace appleskin {
+namespace pattern { struct Signature; }
 class Image {
 public:
     bool locate();
@@ -13,8 +14,14 @@ public:
     std::uintptr_t addressPair(std::uintptr_t address, unsigned reg) const;
     bool resolve(Targets& targets) const;
 private:
+#ifdef APPLESKIN_TESTING
+    friend struct ImageTestAccess;
+#endif
     struct Segment { std::uintptr_t begin{}, end{}; unsigned flags{}; };
-    bool signatures(std::vector<std::uintptr_t>& matches) const;
+    bool signatures(const pattern::Signature* list, std::size_t count, bool quiet, std::vector<std::uintptr_t>& matches) const;
+    bool resolveLegacy(const std::vector<std::uintptr_t>& at, Targets& output) const;
+    bool resolveV70(const std::vector<std::uintptr_t>& at, Targets& output) const;
+    std::vector<std::uintptr_t> slotsPointingTo(std::uintptr_t target) const;
     std::vector<Segment> segments;
 };
 }

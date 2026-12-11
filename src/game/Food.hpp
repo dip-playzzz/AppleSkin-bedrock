@@ -23,5 +23,5 @@ struct HealthPreview {
 Food foodFromStack(const void* stack);
 HungerState hungerState(void* context, const Targets& targets);
 HealthPreview healthPreview(const HungerState& state, const Targets& targets, bool previewFullHunger);
-int uiProfile(void* context);
+int uiProfile(void* context, const Targets& targets);
 }

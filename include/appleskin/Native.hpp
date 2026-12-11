@@ -54,6 +54,23 @@ using HasEffectFn = bool (*)(const void*, int);
 using ActorLevelFn = const void* (*)(const void*);
 using GameRuleFn = bool (*)(const void*, int, bool);
 using ExhaustionComponentFn = const void* (*)(const void*);
+// 26.70 passes (positions, count) instead of (count, positions) to the batch submit function.
+using BatchSwappedFn = void (*)(void*, const void*, const void*, const Vec3*, std::size_t, float, const void*);
+// 26.70 looks components up by (registry, entity id) instead of taking the actor.
+using ComponentByIdFn = const void* (*)(const void*, std::uint32_t);
+// Values that differ between Minecraft builds. Defaults are the 26.60 / 26.66 layout.
+struct Layout {
+    std::size_t heartVisible{build::field::HeartVisible};
+    std::size_t heartFullType{build::field::HeartFullType};
+    std::size_t heartHalfType{build::field::HeartHalfType};
+    std::size_t heartTextures{build::field::HeartTextures};
+    std::size_t heartMeshes{build::field::HeartMeshes};
+    std::size_t heartPositions{build::field::HeartPositions};
+    std::size_t heartPositionsEnd{build::field::HeartPositionsEnd};
+    std::size_t localPlayerSlot{build::slot::LocalPlayer};
+    std::size_t clientOptionsSlot{build::slot::ClientOptions};
+    std::size_t optionsUiProfileSlot{build::slot::OptionsUiProfile};
+};
 struct Targets {
     void* hunger{};
     void* heart{};
@@ -72,10 +89,16 @@ struct Targets {
     ActorLevelFn level{};
     GameRuleFn gameRule{};
     ExhaustionComponentFn exhaustionComponent{};
+    BatchSwappedFn batchSwapped{};
+    ComponentByIdFn componentById{};
+    Layout layout;
     const void* hungerKey{};
     const void* saturationKey{};
     const void* exhaustionKey{};
     const void* healthKey{};
+    void submit(void* screen, const void* mesh, const void* texture, std::size_t count, const Vec3* positions,
+        float alpha, const void* extra) const;
+    const void* exhaustionComponentOf(const void* actor) const;
 };
 template<class T> T read(const void* object, std::size_t offset) {
     T result;
@@ -86,6 +109,17 @@ template<class F> F method(const void* object, std::size_t slot) {
     if (!object) return nullptr;
     const auto table = read<const void* const*>(object, 0);
     return table ? reinterpret_cast<F>(const_cast<void*>(table[slot])) : nullptr;
+}
+inline void Targets::submit(void* screen, const void* mesh, const void* texture, std::size_t count,
+    const Vec3* positions, float alpha, const void* extra) const {
+    if (batchSwapped) batchSwapped(screen, mesh, texture, positions, count, alpha, extra);
+    else if (batch) batch(screen, mesh, texture, count, positions, alpha, extra);
+}
+inline const void* Targets::exhaustionComponentOf(const void* actor) const {
+    if (exhaustionComponent) return exhaustionComponent(actor);
+    if (!componentById || !actor) return nullptr;
+    const auto registry = read<const void*>(actor, build::field::ActorRegistry);
+    return registry ? componentById(registry, read<std::uint32_t>(actor, build::field::ActorIdentifier)) : nullptr;
 }
 inline bool within(float value, float low, float high) {
     return std::isfinite(value) && value >= low && value <= high;

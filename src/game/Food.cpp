@@ -24,7 +24,7 @@ Food foodFromStack(const void* stack) {
 HungerState hungerState(void* context, const Targets& targets) {
     if (!context) return {};
     const auto client = read<const void*>(context, build::field::UiClient);
-    const auto getPlayer = method<const void* (*)(const void*)>(client, build::slot::LocalPlayer);
+    const auto getPlayer = method<const void* (*)(const void*)>(client, targets.layout.localPlayerSlot);
     const auto player = getPlayer ? getPlayer(client) : nullptr;
     if (!player) return {};
     const auto hungerAttribute = targets.lookup(player, targets.hungerKey);
@@ -65,7 +65,7 @@ HealthPreview healthPreview(const HungerState& state, const Targets& targets, bo
     if (rules && !targets.gameRule(rules, build::rule::NaturalRegeneration, true)) return {};
     for (const auto effect : {19, 20, 25})
         if (targets.hasEffect(state.player, effect)) return {};
-    const auto component = targets.exhaustionComponent(state.player);
+    const auto component = targets.exhaustionComponentOf(state.player);
     const auto nativeCost = component ? read<float>(component, build::field::ExhaustionHeal) : -1.0f;
     const auto cost = within(nativeCost, 0, 100000) ? nativeCost : 6.0f;
     const auto exhaustionMaximum = state.hasExhaustion && state.exhaustionMaximum > 0 ? state.exhaustionMaximum : 20.0f;
@@ -85,12 +85,12 @@ HealthPreview healthPreview(const HungerState& state, const Targets& targets, bo
     return {current, maximum, predicted, predicted > current};
 }
 
-int uiProfile(void* context) {
-    if (!context) return -1;
+int uiProfile(void* context, const Targets& targets) {
+    if (!context || !targets.layout.optionsUiProfileSlot) return -1;
     const auto client = read<const void*>(context, build::field::UiClient);
-    const auto getOptions = method<const void* (*)(const void*)>(client, build::slot::ClientOptions);
+    const auto getOptions = method<const void* (*)(const void*)>(client, targets.layout.clientOptionsSlot);
     const auto options = getOptions ? getOptions(client) : nullptr;
-    const auto profile = method<int (*)(const void*)>(options, build::slot::OptionsUiProfile);
+    const auto profile = method<int (*)(const void*)>(options, targets.layout.optionsUiProfileSlot);
     return profile ? profile(options) : -1;
 }
 }

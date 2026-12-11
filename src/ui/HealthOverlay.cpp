@@ -8,7 +8,7 @@ namespace appleskin {
 void renderHealthOverlay(void* renderer, void* context, void* control, const Targets& targets) {
     const auto options = Settings::get().snapshot();
     if (!options->healthPreview) return;
-    if (!renderer || !context || !control || !read<std::uint8_t>(renderer, build::field::HeartVisible)) return;
+    if (!renderer || !context || !control || !read<std::uint8_t>(renderer, targets.layout.heartVisible)) return;
     const auto opacity = read<float>(renderer, build::field::RendererAlpha);
     if (!within(opacity, 0, 1) || opacity == 0) return;
     const auto preview = healthPreview(hungerState(context, targets), targets, options->previewFullHunger);
@@ -16,8 +16,8 @@ void renderHealthOverlay(void* renderer, void* context, void* control, const Tar
     const auto origin = targets.position(control);
     const auto screen = read<void*>(context, build::field::UiScreen);
     if (!origin || !screen || !within(origin->x, -32768, 32768) || !within(origin->y, -32768, 32768)) return;
-    const auto begin = read<std::uintptr_t>(renderer, build::field::HeartPositions);
-    const auto end = read<std::uintptr_t>(renderer, build::field::HeartPositionsEnd);
+    const auto begin = read<std::uintptr_t>(renderer, targets.layout.heartPositions);
+    const auto end = read<std::uintptr_t>(renderer, targets.layout.heartPositionsEnd);
     if (!begin || end < begin || (end - begin) % sizeof(Vec3) || end - begin > 512 * sizeof(Vec3)) return;
     const auto count = std::min<std::size_t>((end - begin) / sizeof(Vec3),
         static_cast<std::size_t>(std::ceil(preview.maximum * 0.5f)));
@@ -38,12 +38,12 @@ void renderHealthOverlay(void* renderer, void* context, void* control, const Tar
     const auto pulse = previewOpacity(opacity, *options);
     const auto submit = [&](int type, const Vec3* positions, std::size_t size) {
         if (!size || type < 0 || type >= 20) return;
-        const auto mesh = base + build::field::HeartMeshes + type * build::field::MeshStride;
-        const auto texture = base + build::field::HeartTextures + type * build::field::TextureStride;
+        const auto mesh = base + targets.layout.heartMeshes + type * build::field::MeshStride;
+        const auto texture = base + targets.layout.heartTextures + type * build::field::TextureStride;
         if (textureReady(read<const void*>(texture, 0)) && targets.meshValid(mesh))
-            targets.batch(screen, mesh, texture, size, positions, pulse, nullptr);
+            targets.submit(screen, mesh, texture, size, positions, pulse, nullptr);
     };
-    submit(read<int>(renderer, build::field::HeartFullType), full.data(), fullCount);
-    submit(read<int>(renderer, build::field::HeartHalfType), half.data(), halfCount);
+    submit(read<int>(renderer, targets.layout.heartFullType), full.data(), fullCount);
+    submit(read<int>(renderer, targets.layout.heartHalfType), half.data(), halfCount);
 }
 }

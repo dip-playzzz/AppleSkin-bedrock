@@ -1,0 +1,56 @@
+{
+  "minecraft": "1.26.70",
+  "abi": "arm64-v8a",
+  "profile": "v70",
+  "verified": true,
+  "verified_by": "tools/verify.cpp: the mod's own resolver (src/runtime/Image.cpp) run against the library; static analysis only, not tested on a device",
+  "library": {
+    "build_id": "c49cfa3e05869104c8915406b8865945b9d9c8a7",
+    "sha256": "4058988bd6af48371201d46ef54795a495f44d33b9bc87a00223654f89072c26",
+    "size": 343574896
+  },
+  "resolved_rvas": {
+    "hunger": "0x142df620",
+    "heart": "0x8d420e8",
+    "hover": "0xffce298",
+    "text": "0xacc85d8",
+    "textView": "0xacc86d4",
+    "finish": "0xaccc258",
+    "fontDraw": "0x8ccb548",
+    "lookup": "0xf588434",
+    "value": "0xfa886c4",
+    "maximum": "0xfa886bc",
+    "meshValid": "0xd9fd6c0",
+    "position": "0x8d69278",
+    "hasEffect": "0xf574fe0",
+    "level": "0xf55f42c",
+    "gameRule": "0x10a9f3bc",
+    "batchSwapped": "0x8ceccf8",
+    "componentById": "0xfa9043c",
+    "saturation": "0x142df5e8",
+    "exhaustion": "0x142df5b0",
+    "health": "0x142dd2c8"
+  },
+  "layout": {
+    "heartVisible": "0xd",
+    "heartTextures": "0xc8",
+    "heartMeshes": "0x348",
+    "heartPositions": "0x32c8",
+    "heartPositionsEnd": "0x32d0",
+    "heartFullType": "0x38",
+    "heartHalfType": "0x50",
+    "localPlayerSlot": 14,
+    "clientOptionsSlot": 149,
+    "optionsUiProfileSlot": 15,
+    "itemHoverSlot": 54,
+    "itemFoodSlot": 26
+  },
+  "changes_from_26.66": [
+    "RTTI type names removed: vtables are found from function pointers instead",
+    "heart renderer fields after offset 0x10 moved by +0x10",
+    "Item vtable lost one virtual: hover moved from slot 55 to 54",
+    "client instance vtable reordered: local player slot 31 -> 14, options slot 173 -> 149",
+    "batch submit function takes (positions, count) instead of (count, positions)",
+    "component lookup takes (registry, entity id) instead of the actor"
+  ]
+}

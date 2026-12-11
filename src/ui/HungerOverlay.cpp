@@ -42,7 +42,7 @@ void renderHungerOverlay(void* renderer, void* context, void* control, const Tar
             const auto mesh = base + build::field::RendererMeshes + type * build::field::MeshStride;
             const auto texture = base + build::field::RendererTextures + type * build::field::TextureStride;
             const auto data = read<const void*>(texture, 0);
-            if (count && textureReady(data) && targets.meshValid(mesh)) targets.batch(screen, mesh, texture, count, points, pulse, nullptr);
+            if (count && textureReady(data) && targets.meshValid(mesh)) targets.submit(screen, mesh, texture, count, points, pulse, nullptr);
         };
         submit(2 + effect, full.data(), fullCount);
         submit(4 + effect, half.data(), halfCount);
@@ -69,7 +69,7 @@ void renderHungerOverlay(void* renderer, void* context, void* control, const Tar
         painter.finish(gold, pulse);
     }
     if (drawExhaustion) {
-        const auto profile = uiProfile(context);
+        const auto profile = uiProfile(context, targets);
         if (profile != 0 && profile != 1) return;
         auto left = positions[0].x, right = left + 9.0f;
         auto top = positions[0].y, bottom = top + 9.0f;

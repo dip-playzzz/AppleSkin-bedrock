@@ -1,6 +1,6 @@
 add_rules("mode.debug", "mode.release")
 set_project("AppleSkin")
-set_version("1.1.1")
+set_version("1.2.0")
 set_allowedplats("android")
 set_allowedarchs("arm64-v8a")
 set_languages("c++20")

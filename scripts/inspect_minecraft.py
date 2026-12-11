@@ -4,6 +4,7 @@ import json
 import mmap
 import re
 import struct
+import sys
 from pathlib import Path
 
 from elftools.elf.elffile import ELFFile
@@ -128,8 +129,9 @@ def source_fields():
 
 
 def source_patterns():
+    """Signatures of the RTTI-era layout (26.60 / 26.66). The 26.70 set lives under `namespace v70`."""
     root = Path(__file__).resolve().parent.parent
-    text = (root / "src/runtime/Patterns.hpp").read_text(encoding="utf-8")
+    text = (root / "src/runtime/Patterns.hpp").read_text(encoding="utf-8").split("namespace v70", 1)[0]
     return [(name, [None if byte == "?" else int(byte, 16) for byte in pattern.split()], int(anchor))
             for name, pattern, anchor in re.findall(r'\{"(\w+)", "([? A-F0-9]+)", (\d+)\}', text)]
 
@@ -228,6 +230,12 @@ def layout_checks(image, at, tables, slots, fields):
     }
 
 
+def no_rtti_hint(tables):
+    if tables and not any(tables.values()):
+        print("No RTTI type names found (Minecraft 26.70 and newer strip them). "
+              "Use tools/verify.cpp, which runs the mod's own resolver.", file=sys.stderr)
+
+
 def report(image):
     slots = source_slots()
     rtti = {name: image.tables(name, count) for name, count in [
@@ -237,6 +245,7 @@ def report(image):
         ("10BitmapFont", 10), ("5Level", 345)]}
     rtti["13ComponentItem"] = image.tables("13ComponentItem", 56)
     rtti["17FoodItemComponent.secondary"] = image.tables("17FoodItemComponent", 5, -16)
+    no_rtti_hint(rtti)
     patterns = {name: scan(image, pattern, anchor) for name, pattern, anchor in source_patterns()}
     valid = bool(patterns) and all(len(hits) == 1 for hits in patterns.values())
     targets = {}

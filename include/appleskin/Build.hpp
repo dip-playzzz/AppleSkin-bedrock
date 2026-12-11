@@ -5,8 +5,8 @@
 #include <string_view>
 
 namespace appleskin::build {
-inline constexpr std::string_view Version = "1.1.1";
-inline constexpr std::string_view Minecraft = "1.26.66";
+inline constexpr std::string_view Version = "1.2.0";
+inline constexpr std::string_view Minecraft = "1.26.70";
 namespace slot {
 inline constexpr std::size_t HungerTick = 4;
 inline constexpr std::size_t HungerRender = 17;

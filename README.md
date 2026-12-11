@@ -14,13 +14,14 @@ AppleSkin is an open-source native mod for Minecraft Bedrock on Android, made fo
 
 - Android 9 or newer and a 64-bit ARM device (`arm64-v8a`)
 - [LeviLauncher](https://github.com/LiteLDev/LeviLaunchroid) to load the mod
-- Minecraft Bedrock **26.60** or **26.66**
+- Minecraft Bedrock **26.60**, **26.66** or **26.70**
 
 ## Compatibility
 
 | Minecraft | AppleSkin | Status |
 | --------- | --------- | ------ |
-| 26.66     | 1.1.1     | Signatures and layout checks pass statically ([report](docs/compat/26.66.json)); not yet confirmed on a device |
+| 26.70     | 1.2.0     | Resolver and layout checks pass against the library ([report](docs/compat/26.70.json)); not yet confirmed on a device |
+| 26.66     | 1.1.1+    | Signatures and layout checks pass ([report](docs/compat/26.66.json)); not yet confirmed on a device |
 | 26.60     | 1.1.0+    | Supported |
 
 The mod finds game functions by byte signature and validates the native layout at load time. If the layout does not match, it logs `Native layout does not match Minecraft ...` (tag `AppleSkin`) and stays inactive instead of hooking blindly.
@@ -44,14 +45,16 @@ The build produces `libappleskin.so` and `AppleSkin.levipack`.
 
 ## Supporting a new Minecraft version
 
-Extract `libminecraftpe.so` (arm64-v8a) from the APK, then:
+Extract `libminecraftpe.so` (arm64-v8a) from the APK, then run the mod's own resolver against it. On Android/Termux:
 
 ```sh
-pip install -r scripts/requirements.txt
-python scripts/inspect_minecraft.py --library libminecraftpe.so --verify
+clang++ -std=c++20 -O2 -DAPPLESKIN_TESTING -Iinclude -Isrc tools/verify.cpp src/runtime/Image.cpp -llog -o verify
+./verify /path/to/libminecraftpe.so
 ```
 
-`--verify` exits non-zero unless every signature in `src/runtime/Patterns.hpp` matches exactly once and every vtable slot and field offset in `include/appleskin/Build.hpp` checks out; it mirrors the validation the mod performs at runtime. If a signature breaks, `--disassemble ADDR` and `--signature-at ADDR --verify` help regenerate it. When it passes, add the version to `manifest.json`, `levimod.json`, `Build.hpp`, and the table above. Do not commit the game library itself.
+It prints which layout matched and where every target resolved, and exits non-zero if any signature, vtable or field check fails. The mod carries two layouts: the 26.60 / 26.66 one (RTTI based) and the 26.70 one (`namespace v70` in `Patterns.hpp`, built from function-start signatures because 26.70 has no RTTI names).
+
+If a build fails, `scripts/inspect_minecraft.py` helps rebuild signatures (`--disassemble ADDR`, `--signature-at ADDR --verify`); its `--verify` covers the RTTI-era layout only. When `verify` passes, add the version to `manifest.json`, `levimod.json`, `Build.hpp` and the table above, and add a record under `docs/compat/`. Do not commit the game library itself.
 
 ## Releases
 
