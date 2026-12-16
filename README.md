@@ -59,7 +59,7 @@ If a build fails, `scripts/inspect_minecraft.py` helps rebuild signatures (`--di
 
 ## Releases
 
-Pushing a tag such as `v1.1.1` builds the mod in GitHub Actions and attaches `AppleSkin.levipack` and `libappleskin.so` to a GitHub release.
+Pushing a tag such as `v1.2.1` builds the mod in GitHub Actions and attaches `AppleSkin.mcmod`, `AppleSkin.levipack` and `libappleskin.so` to a GitHub release. The tag must match the version in `lip.toml`, `manifest.json`, `levimod.json`, `xmake.lua` and `Build.hpp` (`python scripts/check_release.py vX.Y.Z` checks this; CI runs it first).
 
 ## Credits
 

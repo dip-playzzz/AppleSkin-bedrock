@@ -4,6 +4,7 @@
 
 - Add Minecraft Bedrock 26.71 support. The 26.71 layout is the same as 26.70 (every vtable slot, field offset and function body that the mod depends on is unchanged), so this release shares the `v70` layout.
 - Rebuild the `HealthRead` signature so it no longer depends on the address of the health attribute key, which moves every build and was the only thing that broke in 26.71. It matches 26.70 and 26.71.
+- Add `lip.toml` and a CI step that publishes `AppleSkin.mcmod` (the flat package LeviMC Resources installs) next to the `.levipack`. `scripts/check_release.py` fails the build unless the tag, `lip.toml`, `manifest.json`, `levimod.json`, `xmake.lua` and `Build.hpp` all carry the same version.
 - `tools/verify.cpp` now prints the mod's log lines to the terminal on Android 11+, so a failed check says which one failed.
 
 ## 1.2.0

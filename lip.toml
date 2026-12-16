@@ -1,0 +1,17 @@
+format = 4
+id = "github.com/dip-playzzz/AppleSkin-bedrock"
+version = "1.2.1"
+
+[info]
+name = "AppleSkin"
+description = "Food and healing previews, saturation outlines, an optional exhaustion bar and food tooltips for Minecraft Bedrock on Android."
+tags = ["utility", "visual"]
+logo = "https://raw.githubusercontent.com/dip-playzzz/AppleSkin-bedrock/v1.2.1/assets/icon.png"
+
+[[variants.""]]
+side = "client"
+platform = "android-arm64"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/AppleSkin.mcmod"]
