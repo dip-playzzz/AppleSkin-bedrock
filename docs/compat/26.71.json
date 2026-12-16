@@ -1,0 +1,50 @@
+{
+  "minecraft": "1.26.71",
+  "abi": "arm64-v8a",
+  "profile": "v70",
+  "verified": true,
+  "verified_by": "tools/verify.cpp: the mod's own resolver (src/runtime/Image.cpp) run against the library; static analysis only, not tested on a device",
+  "library": {
+    "build_id": "fe42af0577971740c92ff18cd32978ef4287d824",
+    "sha256": "09179300af57e4948b505d7402b7ea0a07cc54b1af6b2911c039db7619f76b78",
+    "size": 340430632
+  },
+  "resolved_rvas": {
+    "hunger": "0x8d6aa74",
+    "heart": "0x8d677a8",
+    "hover": "0xfff4540",
+    "text": "0xacee094",
+    "textView": "0xacee190",
+    "finish": "0xacf1d14",
+    "fontDraw": "0x8cf0c08",
+    "lookup": "0xf5ae688",
+    "value": "0xfaae918",
+    "maximum": "0xfaae910",
+    "meshValid": "0xda036a8",
+    "position": "0x8d8e938",
+    "hasEffect": "0xf59b234",
+    "level": "0xf585680",
+    "gameRule": "0x10ac5670",
+    "batchSwapped": "0x8d123b8",
+    "componentById": "0xfab6690"
+  },
+  "layout": {
+    "heartVisible": "0xd",
+    "heartTextures": "0xc8",
+    "heartMeshes": "0x348",
+    "heartPositions": "0x32c8",
+    "heartPositionsEnd": "0x32d0",
+    "heartFullType": "0x38",
+    "heartHalfType": "0x50",
+    "localPlayerSlot": 14,
+    "clientOptionsSlot": 149,
+    "optionsUiProfileSlot": 15,
+    "itemHoverSlot": 54,
+    "itemFoodSlot": 26
+  },
+  "changes_from_26.70": [
+    "none to the layout: all 21 signatures resolve to the same code, every vtable slot and field offset is identical",
+    "the HealthRead signature was anchored on an attribute-key address and was rebuilt"
+  ],
+  "layout_profile": "same as 26.70 (docs/compat/26.70.json lists what differs from 26.66)"
+}

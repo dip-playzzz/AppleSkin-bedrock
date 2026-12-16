@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
   "id": "appleskin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minecraft_versions": [
     "1.26.60.X",
     "1.26.66.X",
-    "1.26.70.X"
+    "1.26.70.X",
+    "1.26.71.X"
   ],
   "info": {
     "name": "AppleSkin",

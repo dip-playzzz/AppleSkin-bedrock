@@ -14,13 +14,14 @@ AppleSkin is an open-source native mod for Minecraft Bedrock on Android, made fo
 
 - Android 9 or newer and a 64-bit ARM device (`arm64-v8a`)
 - [LeviLauncher](https://github.com/LiteLDev/LeviLaunchroid) to load the mod
-- Minecraft Bedrock **26.60**, **26.66** or **26.70**
+- Minecraft Bedrock **26.60**, **26.66**, **26.70** or **26.71**
 
 ## Compatibility
 
 | Minecraft | AppleSkin | Status |
 | --------- | --------- | ------ |
-| 26.70     | 1.2.0     | Resolver and layout checks pass against the library ([report](docs/compat/26.70.json)); not yet confirmed on a device |
+| 26.71     | 1.2.1     | Resolver and layout checks pass against the library ([report](docs/compat/26.71.json)); not yet confirmed on a device |
+| 26.70     | 1.2.0+    | Resolver and layout checks pass against the library ([report](docs/compat/26.70.json)); not yet confirmed on a device |
 | 26.66     | 1.1.1+    | Signatures and layout checks pass ([report](docs/compat/26.66.json)); not yet confirmed on a device |
 | 26.60     | 1.1.0+    | Supported |
 

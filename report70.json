@@ -1,0 +1,60 @@
+{
+  "identity": {
+    "sha256": "4058988bd6af48371201d46ef54795a495f44d33b9bc87a00223654f89072c26",
+    "size": 343574896,
+    "gnu_build_id": "c49cfa3e05869104c8915406b8865945b9d9c8a7"
+  },
+  "signature_matches": {
+    "HungerRead": [
+      148135236
+    ],
+    "SaturationRead": [
+      148135360
+    ],
+    "HealthRead": [],
+    "ExhaustionRead": [],
+    "ComponentRead": [],
+    "LevelRead": [],
+    "RuleRead": [],
+    "MeshRead": [],
+    "PositionRead": [
+      148133196
+    ],
+    "BatchRead": [],
+    "EffectRead": [
+      148135220
+    ],
+    "HungerLayout": [
+      148133236
+    ],
+    "HeartLayout": [],
+    "HungerHeader": [
+      148132828
+    ],
+    "HeartHeader": [],
+    "PlayerRead": [
+      148135020
+    ],
+    "OptionsRead": [],
+    "HeartMesh": [],
+    "NativeText": [
+      148666488
+    ]
+  },
+  "targets": {},
+  "checks": {},
+  "rtti": {
+    "17HudHungerRenderer": [],
+    "16HudHeartRenderer": [],
+    "4Item": [],
+    "24MinecraftUIRenderContext": [],
+    "14ClientInstance": [],
+    "11LocalPlayer": [],
+    "23FoodItemComponentLegacy": [],
+    "10BitmapFont": [],
+    "5Level": [],
+    "13ComponentItem": [],
+    "17FoodItemComponent.secondary": []
+  },
+  "verified": false
+}

@@ -12,11 +12,18 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <cstdint>
 #include <cstdio>
+#include <dlfcn.h>
 #include <cstring>
 #include <vector>
 namespace appleskin { struct ImageTestAccess { static void set(Image& i, std::uintptr_t b, std::uintptr_t e, unsigned f) { i.segments.push_back({b, e, f}); } }; }
 using namespace appleskin;
+namespace {
+// Mirror of struct __android_log_message (Android 11+), so the mod's log lines show up in the terminal.
+struct LogMessage { std::size_t size; std::int32_t buffer; std::int32_t priority; const char* tag; const char* file; std::uint32_t line; const char* message; };
+void toTerminal(const LogMessage* message) { std::fprintf(stderr, "[%s] %s\n", message->tag, message->message); }
+}
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: %s libminecraftpe.so\n", argv[0]); return 2; }
     int fd = open(argv[1], O_RDONLY); struct stat st; fstat(fd, &st);
@@ -41,6 +48,7 @@ int main(int argc, char** argv) {
             if (ELF64_R_TYPE(r[k].r_info) == 1027) { *reinterpret_cast<std::uint64_t*>(mem + r[k].r_offset) = reinterpret_cast<std::uint64_t>(mem) + r[k].r_addend; ++relocs; }
     }
     std::fprintf(stderr, "mapped %s: %zu relative relocations applied\n", argv[1], relocs);
+    if (const auto setLogger = reinterpret_cast<void (*)(void (*)(const LogMessage*))>(dlsym(RTLD_DEFAULT, "__android_log_set_logger"))) setLogger(toTerminal);
     Targets t;
     const bool ok = image.resolve(t);
     const auto rel = [&](const void* p) { return p ? reinterpret_cast<std::uintptr_t>(p) - reinterpret_cast<std::uintptr_t>(mem) : 0; };
