@@ -4,6 +4,8 @@
 //   ./verify /path/to/libminecraftpe.so
 // It maps the library's segments, applies its relative relocations, and prints the resolved targets.
 // Exit status 0 means every signature, vtable and layout check passed for that build.
+// With --hooked it also rewrites the first bytes of every function the mod hooks (as another mod's inline
+// hook would) and checks that the mod still resolves to the same targets.
 #ifndef APPLESKIN_TESTING
 #define APPLESKIN_TESTING 1
 #endif
@@ -25,7 +27,8 @@ struct LogMessage { std::size_t size; std::int32_t buffer; std::int32_t priority
 void toTerminal(const LogMessage* message) { std::fprintf(stderr, "[%s] %s\n", message->tag, message->message); }
 }
 int main(int argc, char** argv) {
-    if (argc < 2) { std::fprintf(stderr, "usage: %s libminecraftpe.so\n", argv[0]); return 2; }
+    if (argc < 2) { std::fprintf(stderr, "usage: %s libminecraftpe.so [--hooked]\n", argv[0]); return 2; }
+    const bool hooked = argc > 2 && std::strcmp(argv[2], "--hooked") == 0;
     int fd = open(argv[1], O_RDONLY); struct stat st; fstat(fd, &st);
     auto* file = static_cast<std::uint8_t*>(mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0));
     auto* eh = reinterpret_cast<Elf64_Ehdr*>(file);
@@ -62,6 +65,18 @@ int main(int argc, char** argv) {
         std::printf("layout heart vis %#zx tex %#zx mesh %#zx pos %#zx end %#zx full %#zx half %#zx | player slot %zu options slot %zu profile slot %zu\n",
             t.layout.heartVisible, t.layout.heartTextures, t.layout.heartMeshes, t.layout.heartPositions, t.layout.heartPositionsEnd,
             t.layout.heartFullType, t.layout.heartHalfType, t.layout.localPlayerSlot, t.layout.clientOptionsSlot, t.layout.optionsUiProfileSlot);
+    }
+    if (ok && hooked) {
+        // ldr x16, #8; br x16; <8-byte address>: what an inline hook leaves at the start of a function
+        for (const void* target : {t.hunger, t.heart, t.hover, t.text, t.textView, t.finish}) {
+            auto* code = reinterpret_cast<std::uint32_t*>(const_cast<void*>(target));
+            code[0] = 0x58000050; code[1] = 0xd61f0200; code[2] = 0xdeadbeef; code[3] = 0x0000ffff;
+        }
+        Targets again;
+        const bool same = image.resolve(again) && again.hunger == t.hunger && again.heart == t.heart && again.hover == t.hover &&
+            again.text == t.text && again.textView == t.textView && again.finish == t.finish;
+        std::printf("with other mods' hooks already installed: %s\n", same ? "OK (same targets)" : "FAILED");
+        return same ? 0 : 1;
     }
     return ok ? 0 : 1;
 }

@@ -3,7 +3,7 @@
   "name": "AppleSkin",
   "author": "dip-playzzz, TheRealBatu & MrPokeG",
   "description": "Pulsing food and healing previews, saturation outlines, optional exhaustion, food tooltips.",
-  "version": "1.2.1",
+  "version": "1.2.3",
   "license": "GPL-3.0-only",
   "entry": "libappleskin.so",
   "icon": "icon.png",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+- On Minecraft 26.70 and newer, the mod no longer fails to find its hook targets when another mod has already hooked the same function. The hunger and heart renderers, item tooltip and UI text functions are now matched past their first 20 bytes, which is where an inline hook writes its trampoline. Loading AppleSkin first is still the safest order, but it is no longer required for the mod to start.
+- `tools/verify.cpp --hooked` simulates other mods' hooks on every function AppleSkin hooks and checks that the same targets still resolve. The old signatures fail this check; the new ones pass on 26.66, 26.70 and 26.71.
+- README: add a Troubleshooting section.
+
 ## 1.2.1
 
 - Add Minecraft Bedrock 26.71 support. The 26.71 layout is the same as 26.70 (every vtable slot, field offset and function body that the mod depends on is unchanged), so this release shares the `v70` layout.

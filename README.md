@@ -57,6 +57,15 @@ It prints which layout matched and where every target resolved, and exits non-ze
 
 If a build fails, `scripts/inspect_minecraft.py` helps rebuild signatures (`--disassemble ADDR`, `--signature-at ADDR --verify`); its `--verify` covers the RTTI-era layout only. When `verify` passes, add the version to `manifest.json`, `levimod.json`, `Build.hpp` and the table above, and add a record under `docs/compat/`. Do not commit the game library itself.
 
+## Troubleshooting
+
+**Nothing shows up, or it stops working.** Another mod is usually in the way.
+- Put AppleSkin **first** in the LeviLauncher load order. Mods that hook the same game functions (the hunger and heart HUD, item tooltips, or UI text drawing) can interfere when they load before it.
+- Remove other HUD or tooltip mods one at a time to find the conflict.
+- AppleSkin 1.2.3 and newer finds its targets even when another mod has already hooked them, but two mods hooking the same function can still collide, so load order still matters.
+
+**Check the log.** Lines tagged `AppleSkin` say what happened. `Using the Minecraft 26.70 layout` (or `26.60 / 26.66`) means it started. `No supported Minecraft layout found` or `layout mismatch: ...` means your Minecraft build is not supported yet; please open an issue with the version number.
+
 ## Releases
 
 Pushing a tag such as `v1.2.1` builds the mod in GitHub Actions and attaches `AppleSkin.mcmod`, `AppleSkin.levipack` and `libappleskin.so` to a GitHub release. The tag must match the version in `lip.toml`, `manifest.json`, `levimod.json`, `xmake.lua` and `Build.hpp` (`python scripts/check_release.py vX.Y.Z` checks this; CI runs it first).
